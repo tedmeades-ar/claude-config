@@ -1,0 +1,35 @@
+# Auth credentials - never commit
+.credentials.json
+
+# Caches
+cache/
+image-cache/
+paste-cache/
+mcp-needs-auth-cache.json
+stats-cache.json
+
+# Logs and history
+history.jsonl
+usage_log.jsonl
+telemetry/
+debug/
+
+# Machine-specific runtime state
+sessions/
+session-env/
+shell-snapshots/
+file-history/
+ide/
+
+# Ephemeral work
+tasks/
+todos/
+plans/
+backups/
+downloads/
+
+# Project conversation history and tool results (large, sensitive)
+projects/
+
+# Plugin marketplace downloads (re-fetched automatically on install)
+plugins/marketplaces/
