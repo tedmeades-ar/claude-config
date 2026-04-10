@@ -28,18 +28,33 @@ jq_rl='[
   (.rate_limits.seven_day.resets_at // "" | tostring)
 ] | @tsv'
 
+cache_file_mtime() {
+  local path="$1"
+  local ts=""
+  ts=$(stat -f %m "$path" 2>/dev/null || true)
+  if [ -z "$ts" ]; then
+    ts=$(stat -c %Y "$path" 2>/dev/null || true)
+  fi
+  printf '%s\n' "${ts:-0}"
+}
+
 # Single jq pass for live input
 parsed=""
 [ -n "$input" ] && parsed=$(printf '%s' "$input" | jq -r "$jq_full" 2>/dev/null)
 
-IFS="$tab" read -r used_tokens window_size five_pct five_reset seven_pct seven_reset <<EOF
+IFS="$tab" read -r used_tokens window_size live_five_pct live_five_reset live_seven_pct live_seven_reset <<EOF
 $parsed
 EOF
+
+five_pct="${live_five_pct:-}"
+five_reset="${live_five_reset:-}"
+seven_pct="${live_seven_pct:-}"
+seven_reset="${live_seven_reset:-}"
 
 # If rate_limits missing from live input, read from cache
 if [ "$five_pct" = "null" ] || [ -z "$five_pct" ]; then
   if [ -f "$CACHE_FILE" ]; then
-    cache_mtime=$(stat -f %m "$CACHE_FILE" 2>/dev/null || echo 0)
+    cache_mtime=$(cache_file_mtime "$CACHE_FILE")
     cache_age=$(( $(date +%s) - cache_mtime ))
     if [ "$cache_age" -lt "$CACHE_MAX_AGE" ]; then
       cached=$(jq -r "$jq_rl" "$CACHE_FILE" 2>/dev/null)
@@ -50,8 +65,8 @@ EOF
   fi
 fi
 
-# Persist rate_limits when present (atomic write)
-if [ "$five_pct" != "null" ] && [ -n "$five_pct" ] && [ -n "$input" ]; then
+# Persist live rate_limits only when present (atomic write)
+if [ "${live_five_pct:-}" != "null" ] && [ -n "${live_five_pct:-}" ] && [ -n "$input" ]; then
   mkdir -p "$CACHE_DIR"
   printf '%s' "$input" | jq '{rate_limits: .rate_limits}' \
     > "${CACHE_FILE}.tmp" 2>/dev/null \
@@ -62,11 +77,11 @@ fi
 # --- Colors ---
 RESET="\033[0m"
 DIM="\033[2m"
-GREEN="\033[32m"
-YELLOW="\033[33m"
+GREEN="\033[38;5;107m"    # muted sage/olive-green — calm, on-theme
+YELLOW="\033[38;5;216m"   # warm peach-amber — softer than stock yellow
 RED="\033[31m"
-BLUE="\033[94m"
-MAGENTA="\033[95m"
+BLUE="\033[38;5;182m"     # dusty rose/mauve — replaces jarring bright blue
+MAGENTA="\033[38;5;213m"  # bright pink-magenta — matches terminal accent
 
 # Format seconds remaining as "4h23m" or "1d21h"
 format_reset() {
